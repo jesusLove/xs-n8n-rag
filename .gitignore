@@ -1,0 +1,3 @@
+data/ollama/*
+data/qdrant/*
+data/n8n_storage/*

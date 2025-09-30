@@ -1,0 +1,68 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    restart: unless-stopped
+    ports:
+      - "51434:11434"
+    # environment:
+      # 如需代理下载模型，可放开下一行
+      # HTTP_PROXY: ${HTTP_PROXY:-}
+      # HTTPS_PROXY: ${HTTPS_PROXY:-}
+    volumes:
+      - ./data/ollama:/root/.ollama
+    # 【可选】有GPU，放开注释
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:                  
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+    networks:
+      - llm-net
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: qdrant
+    restart: unless-stopped
+    ports:
+      - "6333:6333" # REST API
+      - "6334:6334" # gRPC
+    volumes:
+      - ./data/qdrant:/qdrant/storage
+    environment:
+      QDRANT__SERVICE__HTTP_PORT: 6333
+      QDRANT__SERVICE__GRPC_PORT: 6334
+    networks:
+      - llm-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:6333/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+  
+  n8n:
+    image: docker.n8n.io/n8nio/n8n  
+    container_name: n8n                                    # 镜像名称
+    restart: always
+    environment:                                                        # 环境变量
+      - GENERIC_TIMEZONE=${GENERIC_TIMEZONE}
+    ports:
+      - 5678:5678                                                    #端口映射
+    volumes:
+      - ./data/n8n_storage:/home/node/.n8n                        #挂载位置
+    networks:
+      - llm-net
+    depends_on:
+      - qdrant
+
+
+networks:
+  llm-net:
+    driver: bridge
